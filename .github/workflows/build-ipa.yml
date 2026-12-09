@@ -1,0 +1,47 @@
+name: Compiler ScanPocket (IPA non signée)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version de Xcode
+        run: xcodebuild -version
+
+      - name: Compilation (Release, iPhone)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ScanPocket.xcodeproj \
+            -target ScanPocket \
+            -configuration Release \
+            -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tee build.log
+
+      - name: Création de l'IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/ScanPocket.app Payload/
+          zip -qry ScanPocket.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScanPocket-ipa
+          path: ScanPocket.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: journal-de-compilation
+          path: build.log
